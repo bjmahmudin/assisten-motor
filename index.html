@@ -400,7 +400,10 @@
     async function register() {
       const email = document.getElementById('email').value;
       const password = document.getElementById('password').value;
-      const { error } = await db.auth.signUp({ email, password });
+      const { data, error } = await db.auth.signInWithPassword({
+  email: email,
+  password: password,
+});
       if (error) alert("Register Gagal: " + error.message);
       else alert("Register Berhasil! Silakan Login.");
     }
@@ -408,7 +411,7 @@
     async function login() {
       const email = document.getElementById('email').value;
       const password = document.getElementById('password').value;
-      const { data, error } = await db.signInWithPassword({ email, password });
+      const { data, error } = await db.signIn({email: email,password: password,});
       if (error) alert("Login Gagal: " + error.message);
       else { currentUser = data.user; showApp(); }
     }
