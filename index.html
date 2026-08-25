@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dazz Mate Online Pro</title>
+  <!-- Tailwind CSS & Supabase JS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <!-- Flatpickr (Format Tanggal Indonesia d/m/Y) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans pb-10">
+
+  <!-- 1. HALAMAN LOGIN & REGISTER -->
+  <div id="authSection" class="max-w-md mx-auto my-10 p-6 bg-white rounded-xl shadow-md">
+    <h2 class="text-2xl font-bold text-center text-blue-600 mb-6">Dazz Mate Online</h2>
+    <div class="space-y-4">
+      <input type="email" id="email" placeholder="Email" class="w-full p-2 border rounded-lg">
+      <input type="password" id="password" placeholder="Password" class="w-full p-2 border rounded-lg">
+      <div class="flex gap-2">
+        <button onclick="login()" class="w-1/2 bg-blue-600 text-white py-2 rounded-lg font-semibold hover:bg-blue-700">Login</button>
+        <button onclick="register()" class="w-1/2 bg-emerald-600 text-white py-2 rounded-lg font-semibold hover:bg-emerald-700">Register</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. DASHBOARD UTAMA -->
+  <div id="appSection" class="hidden max-w-xl mx-auto p-4">
+    <!-- Header App -->
+    <div class="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm mb-4">
+      <div>
+        <p class="text-xs text-slate-500">User Logged In:</p>
+        <p id="userEmail" class="text-sm font-semibold text-slate-700"></p>
+      </div>
+      <button onclick="logout()" class="text-xs bg-red-100 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-200 font-semibold">Logout</button>
+    </div>
+
+    <!-- Pilihan Motor / Plat Nomor -->
+    <div class="bg-white p-4 rounded-xl shadow-sm mb-4 border border-blue-100">
+      <label class="block text-sm font-bold mb-2 text-slate-700">Pilih Kendaraan:</label>
+      <select id="vehicleSelect" onchange="switchVehicle()" class="w-full p-2 border rounded-lg mb-3 bg-slate-50">
+        <option value="">-- Pilih Plat Nomor --</option>
+      </select>
+
+      <details class="text-sm">
+        <summary class="cursor-pointer text-blue-600 font-semibold">+ Tambah Motor Baru</summary>
+        <div class="mt-3 space-y-2 pt-2 border-t">
+          <input type="text" id="newPlat" placeholder="Plat Nomor (misal: B 1234 ABC)" class="w-full p-2 border rounded-lg">
+          <input type="text" id="newNamaMotor" placeholder="Nama Motor (misal: Dazz 2021)" class="w-full p-2 border rounded-lg">
+          <input type="number" step="0.1" id="newKapasitasTangki" placeholder="Kapasitas Tangki (Liter), misal: 4.8" class="w-full p-2 border rounded-lg">
+          <button onclick="tambahMotor()" class="w-full bg-blue-600 text-white py-1.5 rounded-lg font-semibold">Simpan Motor</button>
+        </div>
+      </details>
+    </div>
+
+    <!-- AREA WORKSPACE MOTOR -->
+    <div id="workspace" class="hidden space-y-4">
+
+      <!-- KARTU ASISTEN PINTAR: ESTIMASI NEXT ISI BENSIN & SERVIS -->
+      <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-4 rounded-xl shadow-lg border border-slate-700 space-y-3">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+          <h3 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">⚡ Asisten Perawatan Motor</h3>
+          <span id="statOdoTerakhir" class="text-xs text-slate-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-600">Odo: - km</span>
+        </div>
+
+        <!-- INPUT KAPASITAS TANGKI MOTOR -->
+        <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700 flex justify-between items-center text-xs">
+          <label for="inputKapTangki" class="text-slate-300 font-medium">⛽ Kapasitas Tangki (Liter):</label>
+          <div class="flex items-center gap-1.5">
+            <input type="number" step="0.1" id="inputKapTangki" class="w-16 p-1 text-center bg-slate-900 border border-slate-600 rounded text-amber-300 font-bold text-xs" placeholder="4.0" onchange="updateKapasitasTangkiDirect()">
+            <span class="text-slate-400">L</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <!-- Next Isi BBM (KM/L Terakhir + Margin 90%) -->
+          <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700">
+            <p class="text-[10px] text-slate-400 font-semibold uppercase">⛽ Estimasi Next BBM</p>
+            <p id="nextBbmOdo" class="text-base font-extrabold text-amber-300 mt-1">- KM</p>
+            <p id="nextBbmInfo" class="text-[10px] text-slate-400 mt-0.5">Batas Aman 90%</p>
+          </div>
+
+          <!-- Servis Terdekat -->
+          <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700">
+            <p class="text-[10px] text-slate-400 font-semibold uppercase">🛠️ Servis Terdekat</p>
+            <p id="nextServisPart" class="text-xs font-bold text-emerald-400 mt-1 truncate">Belum Set</p>
+            <p id="nextServisSisa" class="text-[10px] text-slate-300 mt-0.5">-</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- KARTU RINGKASAN TOTAL PENGELUARAN -->
+      <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 rounded-xl shadow-md">
+        <h3 class="text-xs font-semibold text-blue-100 uppercase tracking-wider mb-2">Total Pengeluaran Kendaraan Ini</h3>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-white/10 p-2 rounded-lg backdrop-blur-sm">
+            <p class="text-[10px] text-blue-100">Total BBM</p>
+            <p id="statTotalBBM" class="text-sm font-bold">Rp 0</p>
+          </div>
+          <div class="bg-white/10 p-2 rounded-lg backdrop-blur-sm">
+            <p class="text-[10px] text-blue-100">Total Servis</p>
+            <p id="statTotalServis" class="text-sm font-bold">Rp 0</p>
+          </div>
+          <div class="bg-white/20 p-2 rounded-lg backdrop-blur-sm border border-white/20">
+            <p class="text-[10px] text-yellow-200 font-semibold">Grand Total</p>
+            <p id="statGrandTotal" class="text-sm font-extrabold text-yellow-300">Rp 0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- MONITORING KONDISI PART / SERVIS (Jadwal Ganti) -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <h3 class="font-bold text-slate-700 mb-2 text-sm flex items-center justify-between">
+          <span>🩺 Status Kelayakan Part / Servis</span>
+          <span class="text-[10px] text-slate-400 font-normal">Auto-update dari Odo</span>
+        </h3>
+        <div id="partStatusList" class="space-y-2 text-xs">
+          <p class="text-slate-400 italic text-center py-2">Belum ada data servis dengan interval KM.</p>
+        </div>
+      </div>
+
+      <!-- Form Input BBM -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <h3 class="font-bold text-slate-700 mb-2 text-lg">⛽ Input Pengisian BBM</h3>
+        
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-2.5 mb-3 text-xs text-blue-800">
+          💡 <strong>Tips Full-to-Full:</strong> Centang <em>"Isi Tangki Penuh"</em> jika diisi full tank untuk menghitung keiritan KM/L secara presisi.
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <div>
+            <label class="text-xs text-slate-500">Tanggal</label>
+            <input type="text" id="bbmTanggal" class="w-full p-2 border rounded-lg bg-white" placeholder="Pilih Tanggal">
+          </div>
+          <div>
+            <label class="text-xs text-slate-500">Odometer (KM)</label>
+            <input type="number" id="bbmOdo" placeholder="Odo saat ini" class="w-full p-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="text-xs text-slate-500">Jenis BBM</label>
+            <select id="bbmJenis" onchange="autoFillHargaBBM()" class="w-full p-2 border rounded-lg bg-white">
+              <option value="Pertalite">Pertalite</option>
+              <option value="Pertamax">Pertamax</option>
+              <option value="Pertamax Turbo">Pertamax Turbo</option>
+              <option value="Shell Super">Shell Super</option>
+              <option value="Shell V-Power">Shell V-Power</option>
+              <option value="BP 92">BP 92</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-slate-500">Harga / Liter (Rp)</label>
+            <input type="number" id="bbmHargaLiter" placeholder="10000" oninput="hitungBBM('harga')" class="w-full p-2 border rounded-lg font-semibold bg-blue-50/50">
+          </div>
+          <div>
+            <label class="text-xs text-slate-500">Total Beli (Rp)</label>
+            <input type="number" id="bbmTotal" placeholder="Otomatis / Isi" oninput="hitungBBM('total')" class="w-full p-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="text-xs text-slate-500">Liter</label>
+            <input type="number" step="0.01" id="bbmLiter" placeholder="Otomatis / Isi" oninput="hitungBBM('liter')" class="w-full p-2 border rounded-lg font-medium text-slate-700">
+          </div>
+        </div>
+
+        <div class="mt-3 flex items-center gap-2 bg-slate-50 p-2 rounded-lg border">
+          <input type="checkbox" id="bbmIsFull" checked class="w-4 h-4 text-blue-600 rounded cursor-pointer">
+          <label for="bbmIsFull" class="text-xs text-slate-700 font-semibold cursor-pointer">
+            Isi Tangki Penuh (Full Tank)
+          </label>
+        </div>
+
+        <button onclick="simpanBBM()" class="w-full mt-3 bg-emerald-600 text-white py-2 rounded-lg font-bold hover:bg-emerald-700">+ Simpan Pengisian</button>
+      </div>
+
+      <!-- Tabel Riwayat BBM + Pagination -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="font-bold text-slate-700">📜 Riwayat BBM</h3>
+          <div class="flex items-center gap-2">
+            <select id="bbmPageSize" onchange="changeBbmPageSize()" class="text-xs border p-1 rounded bg-slate-50">
+              <option value="10">10 / hal</option>
+              <option value="20">20 / hal</option>
+              <option value="50">50 / hal</option>
+            </select>
+            <button onclick="exportBbmToCSV()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1 rounded border">📥 CSV</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-600 border-b">
+              <tr>
+                <th class="p-2">Tgl</th>
+                <th class="p-2">BBM</th>
+                <th class="p-2">Odo</th>
+                <th class="p-2">Liter</th>
+                <th class="p-2">Total</th>
+                <th class="p-2">KM/L</th>
+                <th class="p-2 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="bbmTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-3 pt-3 border-t flex justify-between items-center text-xs">
+          <span id="bbmPageInfo" class="text-slate-500">Hal 1 dari 1 (Total: 0)</span>
+          <div class="flex gap-1">
+            <button id="btnPrevBbm" onclick="prevBbmPage()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded font-semibold disabled:opacity-40">&lt; Prev</button>
+            <button id="btnNextBbm" onclick="nextBbmPage()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded font-semibold disabled:opacity-40">Next &gt;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Part & Servis Tracker (Dengan Setting Interval Ganti Manual) -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <h3 class="font-bold text-slate-700 mb-3 text-lg">🔧 Input Servis / Perbaikan Part</h3>
+        <div class="space-y-2 text-sm">
+          <div>
+            <label class="text-xs text-slate-500">Nama Part / Servis</label>
+            <input type="text" id="servisNama" placeholder="misal: Oli Mesin, Oli Gardan, Busi, Kampas Rem" class="w-full p-2 border rounded-lg">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs text-slate-500">Tanggal Servis</label>
+              <input type="text" id="servisTanggal" class="w-full p-2 border rounded-lg bg-white" placeholder="Pilih Tanggal">
+            </div>
+            <div>
+              <label class="text-xs text-slate-500">Odometer (KM)</label>
+              <input type="number" id="servisOdo" placeholder="Odo ganti" class="w-full p-2 border rounded-lg">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs text-slate-500">Biaya (Rp)</label>
+              <input type="number" id="servisBiaya" placeholder="Biaya (Rp)" class="w-full p-2 border rounded-lg">
+            </div>
+            <div>
+              <label class="text-xs text-slate-500">Interval Ganti Lagi (KM)</label>
+              <input type="number" id="servisInterval" placeholder="2000 / 2500 / 8000" class="w-full p-2 border rounded-lg bg-amber-50/60 font-semibold border-amber-200">
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-400 italic">* Isi "Interval Ganti" misal 2000 untuk penggantian tiap 2.000 KM berikutnya.</p>
+          
+          <button onclick="simpanServisManual()" class="w-full mt-2 bg-slate-800 text-white py-2 rounded-lg font-bold hover:bg-slate-900">+ Catat Servis / Part</button>
+        </div>
+
+        <div class="mt-4 pt-3 border-t">
+          <div class="flex justify-between items-center mb-3">
+            <h4 class="font-semibold text-slate-600 text-xs">Riwayat Servis & Part:</h4>
+            <div class="flex items-center gap-2">
+              <select id="servisPageSize" onchange="changeServisPageSize()" class="text-xs border p-1 rounded bg-slate-50">
+                <option value="10">10 / hal</option>
+                <option value="20">20 / hal</option>
+                <option value="50">50 / hal</option>
+              </select>
+              <button onclick="exportServisToCSV()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1 rounded border">📥 CSV</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 text-slate-600 border-b">
+                <tr>
+                  <th class="p-2">Tgl</th>
+                  <th class="p-2">Part / Servis</th>
+                  <th class="p-2">Odo</th>
+                  <th class="p-2">Interval</th>
+                  <th class="p-2">Biaya</th>
+                  <th class="p-2 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="servisTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="mt-3 pt-3 border-t flex justify-between items-center text-xs">
+            <span id="servisPageInfo" class="text-slate-500">Hal 1 dari 1 (Total: 0)</span>
+            <div class="flex gap-1">
+              <button id="btnPrevServis" onclick="prevServisPage()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded font-semibold disabled:opacity-40">&lt; Prev</button>
+              <button id="btnNextServis" onclick="nextServisPage()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded font-semibold disabled:opacity-40">Next &gt;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL POPUP EDIT DATA BBM -->
+  <div id="editBbmModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white p-5 rounded-xl max-w-sm w-full space-y-3">
+      <h3 class="font-bold text-slate-800 text-lg">✏️ Edit Log BBM</h3>
+      <input type="hidden" id="editBbmId">
+      <div>
+        <label class="text-xs text-slate-500">Tanggal</label>
+        <input type="text" id="editBbmTanggal" class="w-full p-2 border rounded-lg text-sm bg-white" placeholder="Pilih Tanggal">
+      </div>
+      <div>
+        <label class="text-xs text-slate-500">Odometer (KM)</label>
+        <input type="number" id="editBbmOdo" class="w-full p-2 border rounded-lg text-sm">
+      </div>
+      <div>
+        <label class="text-xs text-slate-500">Total Beli (Rp)</label>
+        <input type="number" id="editBbmTotal" class="w-full p-2 border rounded-lg text-sm">
+      </div>
+      <div>
+        <label class="text-xs text-slate-500">Liter</label>
+        <input type="number" step="0.01" id="editBbmLiter" class="w-full p-2 border rounded-lg text-sm">
+      </div>
+      <div class="flex items-center gap-2 pt-1">
+        <input type="checkbox" id="editBbmIsFull" class="w-4 h-4 text-blue-600 rounded">
+        <label for="editBbmIsFull" class="text-xs text-slate-700 font-semibold">Isi Tangki Penuh (Full Tank)</label>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="tutupEditModal()" class="w-1/2 bg-slate-200 text-slate-700 py-2 rounded-lg font-semibold text-sm">Batal</button>
+        <button onclick="prosesUpdateBBM()" class="w-1/2 bg-blue-600 text-white py-2 rounded-lg font-semibold text-sm">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://uvfrzshvbboloiuzsggd.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV2ZnJ6c2h2YmJvbG9pdXpzZ2dkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc2NDQzNTcsImV4cCI6MjEwMzIyMDM1N30.yLWf5aBsFpA25One-6nx3SoynB6cukpcBumLb6m0aTU";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let activeVehicleId = null;
+    let currentVehicleData = null;
+    let lastEditedBBM = 'total';
+
+    let bbmCurrentPage = 1, bbmPageSize = 10, bbmTotalItems = 0;
+    let servisCurrentPage = 1, servisPageSize = 10, servisTotalItems = 0;
+
+    const defaultHargaBBM = {
+      'Pertalite': 10000, 'Pertamax': 12950, 'Pertamax Turbo': 14400,
+      'Shell Super': 13250, 'Shell V-Power': 14380, 'BP 92': 13250
+    };
+
+    const fpConfig = {
+      dateFormat: "Y-m-d", altInput: true, altFormat: "d/m/Y", locale: "id", defaultDate: new Date()
+    };
+
+    const fpBbm = flatpickr("#bbmTanggal", fpConfig);
+    const fpServis = flatpickr("#servisTanggal", fpConfig);
+    const fpEditBbm = flatpickr("#editBbmTanggal", fpConfig);
+
+    function formatTanggal(tglStr) {
+      if (!tglStr) return '-';
+      const parts = tglStr.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : tglStr;
+    }
+
+    async function autoFillHargaBBM() {
+      const jenis = document.getElementById('bbmJenis').value;
+      if (!activeVehicleId) return;
+
+      const { data } = await db.from('bbm_logs').select('harga_liter')
+        .eq('vehicle_id', activeVehicleId).eq('jenis_bbm', jenis)
+        .order('created_at', { ascending: false }).limit(1);
+
+      if (data && data.length > 0 && data[0].harga_liter) {
+        document.getElementById('bbmHargaLiter').value = data[0].harga_liter;
+      } else if (defaultHargaBBM[jenis]) {
+        document.getElementById('bbmHargaLiter').value = defaultHargaBBM[jenis];
+      } else {
+        document.getElementById('bbmHargaLiter').value = '';
+      }
+      hitungBBM(lastEditedBBM);
+    }
+
+    function hitungBBM(source) {
+      const hargaLiter = Number(document.getElementById('bbmHargaLiter').value) || 0;
+      const totalEl = document.getElementById('bbmTotal');
+      const literEl = document.getElementById('bbmLiter');
+
+      if (source === 'total' || source === 'liter') lastEditedBBM = source;
+      if (hargaLiter <= 0) return;
+
+      if (lastEditedBBM === 'total') {
+        const total = Number(totalEl.value) || 0;
+        literEl.value = total > 0 ? (total / hargaLiter).toFixed(2) : '';
+      } else if (lastEditedBBM === 'liter') {
+        const liter = Number(literEl.value) || 0;
+        totalEl.value = liter > 0 ? Math.round(liter * hargaLiter) : '';
+      }
+    }
+
+    window.onload = async () => {
+      const { data } = await db.auth.getSession();
+      if (data.session) {
+        currentUser = data.session.user;
+        showApp();
+      }
+    };
+
+    async function register() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const { error } = await db.auth.signUp({ email, password });
+      if (error) alert("Register Gagal: " + error.message);
+      else alert("Register Berhasil! Silakan Login.");
+    }
+
+    async function login() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const { data, error } = await db.signInWithPassword({ email, password });
+      if (error) alert("Login Gagal: " + error.message);
+      else { currentUser = data.user; showApp(); }
+    }
+
+    async function logout() { await db.auth.signOut(); location.reload(); }
+
+    function showApp() {
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('userEmail').innerText = currentUser.email;
+      loadVehicles();
+    }
+
+    async function loadVehicles() {
+      const { data } = await db.from('vehicles').select('*').order('created_at', { ascending: false });
+      const select = document.getElementById('vehicleSelect');
+      select.innerHTML = '<option value="">-- Pilih Plat Nomor --</option>';
+      if (data) {
+        data.forEach(v => {
+          select.innerHTML += `<option value="${v.id}">${v.plat_nomor} - (${v.nama_motor || 'Motor'})</option>`;
+        });
+      }
+    }
+
+    async function tambahMotor() {
+      const plat_nomor = document.getElementById('newPlat').value;
+      const nama_motor = document.getElementById('newNamaMotor').value;
+      const kapasitas_tangki = Number(document.getElementById('newKapasitasTangki').value) || 4.0;
+      if (!plat_nomor) return alert("Plat nomor wajib diisi!");
+
+      const { error } = await db.from('vehicles').insert([{ user_id: currentUser.id, plat_nomor, nama_motor, kapasitas_tangki }]);
+      if (error) alert(error.message);
+      else {
+        alert("Motor Berhasil Ditambahkan!");
+        document.getElementById('newPlat').value = '';
+        document.getElementById('newNamaMotor').value = '';
+        document.getElementById('newKapasitasTangki').value = '';
+        loadVehicles();
+      }
+    }
+
+    async function switchVehicle() {
+      activeVehicleId = document.getElementById('vehicleSelect').value;
+      const workspace = document.getElementById('workspace');
+      bbmCurrentPage = 1; servisCurrentPage = 1;
+
+      if (activeVehicleId) {
+        const { data: vData } = await db.from('vehicles').select('*').eq('id', activeVehicleId).single();
+        currentVehicleData = vData;
+
+        // Tampilkan Kapasitas Tangki ke Input Asisten
+        document.getElementById('inputKapTangki').value = currentVehicleData?.kapasitas_tangki || 4.0;
+
+        workspace.classList.remove('hidden');
+        await recalculateAllBBM();
+        await loadServisData();
+        await updateTotals();
+        await autoFillHargaBBM();
+        await updateSmartAssistant();
+      } else {
+        workspace.classList.add('hidden');
+      }
+    }
+
+    // Fungsi Update Langsung Kapasitas Tangki dari Asisten
+    async function updateKapasitasTangkiDirect() {
+      const newKap = Number(document.getElementById('inputKapTangki').value) || 4.0;
+      if (!activeVehicleId) return;
+
+      const { error } = await db.from('vehicles').update({ kapasitas_tangki: newKap }).eq('id', activeVehicleId);
+      if (error) {
+        alert("Gagal update kapasitas: " + error.message);
+      } else {
+        currentVehicleData.kapasitas_tangki = newKap;
+        await updateSmartAssistant();
+      }
+    }
+
+    async function updateSmartAssistant() {
+      // 1. Cari Odometer Terakhir (Dari BBM / Servis)
+      const { data: latestBbm } = await db.from('bbm_logs').select('odo, kml').eq('vehicle_id', activeVehicleId).order('odo', { ascending: false }).limit(1);
+      const { data: latestServis } = await db.from('servis_logs').select('odo').eq('vehicle_id', activeVehicleId).order('odo', { ascending: false }).limit(1);
+
+      let maxOdo = 0;
+      if (latestBbm && latestBbm.length > 0) maxOdo = Math.max(maxOdo, latestBbm[0].odo || 0);
+      if (latestServis && latestServis.length > 0) maxOdo = Math.max(maxOdo, latestServis[0].odo || 0);
+
+      document.getElementById('statOdoTerakhir').innerText = `Odo: ${maxOdo.toLocaleString('id-ID')} km`;
+
+      // 2. Hitung Estimasi Next Isi BBM (KM/L Terakhir + Batas Aman 90%)
+      const { data: lastKmlData } = await db.from('bbm_logs')
+        .select('kml')
+        .eq('vehicle_id', activeVehicleId)
+        .gt('kml', 0)
+        .order('odo', { ascending: false })
+        .limit(1);
+
+      let lastKml = 0;
+      if (lastKmlData && lastKmlData.length > 0) {
+        lastKml = Number(lastKmlData[0].kml);
+      }
+
+      const kapasitas = Number(document.getElementById('inputKapTangki').value) || currentVehicleData?.kapasitas_tangki || 4.0;
+      
+      // Menggunakan BATAS AMAN 90% (Sisa 10% bensin di tangki)
+      const kapasitasAman = kapasitas * 0.90; 
+
+      if (maxOdo > 0 && lastKml > 0) {
+        const estJarakAman = lastKml * kapasitasAman;
+        const estNextOdo = Math.round(maxOdo + estJarakAman);
+        
+        document.getElementById('nextBbmOdo').innerText = `~${estNextOdo.toLocaleString('id-ID')} KM`;
+        document.getElementById('nextBbmInfo').innerText = `Batas Aman 90% (${lastKml.toFixed(1)} KM/L)`;
+      } else {
+        document.getElementById('nextBbmOdo').innerText = "- KM";
+        document.getElementById('nextBbmInfo').innerText = "Isi BBM Full 2x dulu";
+      }
+
+      // 3. Render Status Kelayakan Part & Cari Servis Terdekat
+      const { data: allServis } = await db.from('servis_logs').select('*').eq('vehicle_id', activeVehicleId).order('odo', { ascending: false });
+
+      const partContainer = document.getElementById('partStatusList');
+      partContainer.innerHTML = '';
+
+      if (!allServis || allServis.length === 0) {
+        partContainer.innerHTML = `<p class="text-slate-400 italic text-center py-2">Belum ada catatan servis.</p>`;
+        document.getElementById('nextServisPart').innerText = "Belum Ada";
+        document.getElementById('nextServisSisa').innerText = "-";
+        return;
+      }
+
+      const partMap = {};
+      allServis.forEach(s => {
+        if (s.interval_km && s.interval_km > 0 && !partMap[s.komponen]) {
+          partMap[s.komponen] = s;
+        }
+      });
+
+      let nearestPartName = "Semua Aman";
+      let minSisaKm = Infinity;
+
+      const partKeys = Object.keys(partMap);
+      if (partKeys.length === 0) {
+        partContainer.innerHTML = `<p class="text-slate-400 italic text-center py-2">Belum ada servis dengan "Interval Ganti Lagi".</p>`;
+      } else {
+        partKeys.forEach(namaPart => {
+          const s = partMap[namaPart];
+          const targetOdo = s.odo + s.interval_km;
+          const sisaKm = targetOdo - maxOdo;
+
+          if (sisaKm < minSisaKm) {
+            minSisaKm = sisaKm;
+            nearestPartName = namaPart;
+          }
+
+          let badgeColor = "bg-emerald-100 text-emerald-800 border-emerald-300";
+          let statusText = `Sisa ${sisaKm.toLocaleString('id-ID')} KM`;
+
+          if (sisaKm <= 0) {
+            badgeColor = "bg-red-100 text-red-800 border-red-300 animate-pulse";
+            statusText = `GANTI SEKARANG! (Lewat ${Math.abs(sisaKm)} KM)`;
+          } else if (sisaKm <= 300) {
+            badgeColor = "bg-amber-100 text-amber-800 border-amber-300";
+            statusText = `Segera Ganti (Sisa ${sisaKm} KM)`;
+          }
+
+          partContainer.innerHTML += `
+            <div class="flex justify-between items-center bg-slate-50 p-2.5 rounded-lg border">
+              <div>
+                <p class="font-bold text-slate-700">${s.komponen}</p>
+                <p class="text-[10px] text-slate-400">Terakhir: ${s.odo} km | Interval: tiap ${s.interval_km} km</p>
+              </div>
+              <div class="text-right">
+                <span class="px-2 py-1 rounded text-[10px] font-bold border ${badgeColor}">${statusText}</span>
+                <p class="text-[10px] text-slate-400 mt-1">Target: ${targetOdo.toLocaleString('id-ID')} km</p>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      if (minSisaKm !== Infinity) {
+        document.getElementById('nextServisPart').innerText = nearestPartName;
+        document.getElementById('nextServisSisa').innerText = minSisaKm <= 0 ? "WAJIB GANTI!" : `Sisa ${minSisaKm.toLocaleString('id-ID')} KM lagi`;
+      } else {
+        document.getElementById('nextServisPart').innerText = "Belum Set Interval";
+        document.getElementById('nextServisSisa').innerText = "-";
+      }
+    }
+
+    async function updateTotals() {
+      const { data: bbmData } = await db.from('bbm_logs').select('total_rp').eq('vehicle_id', activeVehicleId);
+      const { data: servisData } = await db.from('servis_logs').select('biaya').eq('vehicle_id', activeVehicleId);
+
+      const totalBBM = bbmData ? bbmData.reduce((sum, item) => sum + (Number(item.total_rp) || 0), 0) : 0;
+      const totalServis = servisData ? servisData.reduce((sum, item) => sum + (Number(item.biaya) || 0), 0) : 0;
+
+      document.getElementById('statTotalBBM').innerText = `Rp ${totalBBM.toLocaleString('id-ID')}`;
+      document.getElementById('statTotalServis').innerText = `Rp ${totalServis.toLocaleString('id-ID')}`;
+      document.getElementById('statGrandTotal').innerText = `Rp ${(totalBBM + totalServis).toLocaleString('id-ID')}`;
+    }
+
+    async function recalculateAllBBM() {
+      const { data } = await db.from('bbm_logs').select('*').eq('vehicle_id', activeVehicleId).order('odo', { ascending: true });
+
+      if (data && data.length > 0) {
+        let lastFullOdo = null;
+        let accumulatedLiter = 0;
+
+        for (let i = 0; i < data.length; i++) {
+          const row = data[i];
+          const isFull = row.is_full !== false;
+          let kml = 0, rp_km = 0;
+
+          if (isFull) {
+            if (lastFullOdo !== null) {
+              const selisihKm = row.odo - lastFullOdo;
+              const totalLiterTerpakai = accumulatedLiter + Number(row.liter);
+              if (selisihKm > 0 && totalLiterTerpakai > 0) {
+                kml = (selisihKm / totalLiterTerpakai).toFixed(2);
+                rp_km = (row.total_rp / selisihKm).toFixed(0);
+              }
+            }
+            lastFullOdo = row.odo;
+            accumulatedLiter = 0;
+          } else {
+            accumulatedLiter += Number(row.liter);
+          }
+          await db.from('bbm_logs').update({ kml, rp_km }).eq('id', row.id);
+        }
+      }
+      await loadBBMData();
+    }
+
+    async function loadBBMData() {
+      const { count } = await db.from('bbm_logs').select('*', { count: 'exact', head: true }).eq('vehicle_id', activeVehicleId);
+      bbmTotalItems = count || 0;
+      const totalPages = Math.ceil(bbmTotalItems / bbmPageSize) || 1;
+      if (bbmCurrentPage > totalPages) bbmCurrentPage = totalPages;
+
+      const fromIndex = (bbmCurrentPage - 1) * bbmPageSize;
+      const toIndex = fromIndex + bbmPageSize - 1;
+
+      const { data } = await db.from('bbm_logs').select('*').eq('vehicle_id', activeVehicleId)
+        .order('tanggal', { ascending: false }).order('odo', { ascending: false }).range(fromIndex, toIndex);
+
+      const tbody = document.getElementById('bbmTableBody');
+      tbody.innerHTML = '';
+
+      if (!data || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-slate-400">Belum ada riwayat BBM</td></tr>`;
+      } else {
+        data.forEach(row => {
+          const isFull = row.is_full !== false;
+          let kmlDisplay = '-';
+          if (!isFull) {
+            kmlDisplay = `<span class="bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded text-[10px] font-semibold">Partial</span>`;
+          } else if (row.kml && Number(row.kml) > 0) {
+            kmlDisplay = `<span class="font-semibold text-emerald-600">${row.kml}</span>`;
+          }
+
+          tbody.innerHTML += `
+            <tr class="border-b hover:bg-slate-50">
+              <td class="p-2">${formatTanggal(row.tanggal)}</td>
+              <td class="p-2 font-medium">${row.jenis_bbm || '-'}</td>
+              <td class="p-2">${row.odo} km</td>
+              <td class="p-2">${row.liter} L</td>
+              <td class="p-2">Rp ${Number(row.total_rp).toLocaleString('id-ID')}</td>
+              <td class="p-2">${kmlDisplay}</td>
+              <td class="p-2 text-center space-x-1">
+                <button onclick="bukaEditModal('${row.id}', '${row.tanggal}', ${row.odo}, ${row.total_rp}, ${row.liter}, ${isFull})" class="text-blue-600 hover:text-blue-800 font-bold">✏️</button>
+                <button onclick="hapusBBM('${row.id}')" class="text-red-500 hover:text-red-700 font-bold">🗑️</button>
+              </td>
+            </tr>
+          `;
+        });
+      }
+
+      document.getElementById('bbmPageInfo').innerText = `Hal ${bbmCurrentPage} dari ${totalPages} (Total: ${bbmTotalItems})`;
+      document.getElementById('btnPrevBbm').disabled = bbmCurrentPage <= 1;
+      document.getElementById('btnNextBbm').disabled = bbmCurrentPage >= totalPages;
+    }
+
+    function prevBbmPage() { if (bbmCurrentPage > 1) { bbmCurrentPage--; loadBBMData(); } }
+    function nextBbmPage() { const totalPages = Math.ceil(bbmTotalItems / bbmPageSize); if (bbmCurrentPage < totalPages) { bbmCurrentPage++; loadBBMData(); } }
+    function changeBbmPageSize() { bbmPageSize = Number(document.getElementById('bbmPageSize').value); bbmCurrentPage = 1; loadBBMData(); }
+
+    async function simpanBBM() {
+      const tanggal = document.getElementById('bbmTanggal').value;
+      const odo = Number(document.getElementById('bbmOdo').value);
+      const jenis_bbm = document.getElementById('bbmJenis').value;
+      const harga_liter = Number(document.getElementById('bbmHargaLiter').value) || 0;
+      const total_rp = Number(document.getElementById('bbmTotal').value);
+      const liter = Number(document.getElementById('bbmLiter').value);
+      const is_full = document.getElementById('bbmIsFull').checked;
+
+      if (!tanggal || !odo || !total_rp || !liter) return alert("Harap isi Tanggal, Odometer, Total Beli, dan Liter!");
+
+      const { error } = await db.from('bbm_logs').insert([{
+        vehicle_id: activeVehicleId, tanggal, odo, jenis_bbm, harga_liter, total_rp, liter, is_full
+      }]);
+
+      if (error) alert(error.message);
+      else {
+        document.getElementById('bbmOdo').value = '';
+        document.getElementById('bbmTotal').value = '';
+        document.getElementById('bbmLiter').value = '';
+        document.getElementById('bbmIsFull').checked = true;
+        await recalculateAllBBM();
+        await updateTotals();
+        await autoFillHargaBBM();
+        await updateSmartAssistant();
+      }
+    }
+
+    function bukaEditModal(id, tanggal, odo, total, liter, isFull) {
+      document.getElementById('editBbmId').value = id;
+      fpEditBbm.setDate(tanggal);
+      document.getElementById('editBbmOdo').value = odo;
+      document.getElementById('editBbmTotal').value = total;
+      document.getElementById('editBbmLiter').value = liter;
+      document.getElementById('editBbmIsFull').checked = isFull;
+      document.getElementById('editBbmModal').classList.remove('hidden');
+    }
+
+    function tutupEditModal() { document.getElementById('editBbmModal').classList.add('hidden'); }
+
+    async function prosesUpdateBBM() {
+      const id = document.getElementById('editBbmId').value;
+      const tanggal = document.getElementById('editBbmTanggal').value;
+      const odo = Number(document.getElementById('editBbmOdo').value);
+      const total_rp = Number(document.getElementById('editBbmTotal').value);
+      const liter = Number(document.getElementById('editBbmLiter').value);
+      const is_full = document.getElementById('editBbmIsFull').checked;
+
+      const { error } = await db.from('bbm_logs').update({ tanggal, odo, total_rp, liter, is_full }).eq('id', id);
+
+      if (error) alert(error.message);
+      else {
+        tutupEditModal();
+        await recalculateAllBBM();
+        await updateTotals();
+        await updateSmartAssistant();
+      }
+    }
+
+    async function hapusBBM(id) {
+      if (!confirm("Yakin ingin menghapus catatan ini?")) return;
+      const { error } = await db.from('bbm_logs').delete().eq('id', id);
+      if (error) alert(error.message);
+      else {
+        await recalculateAllBBM();
+        await updateTotals();
+        await updateSmartAssistant();
+      }
+    }
+
+    // LOGIKA PAGINATION SERVIS
+    async function loadServisData() {
+      const { count } = await db.from('servis_logs').select('*', { count: 'exact', head: true }).eq('vehicle_id', activeVehicleId);
+      servisTotalItems = count || 0;
+      const totalPages = Math.ceil(servisTotalItems / servisPageSize) || 1;
+      if (servisCurrentPage > totalPages) servisCurrentPage = totalPages;
+
+      const fromIndex = (servisCurrentPage - 1) * servisPageSize;
+      const toIndex = fromIndex + servisPageSize - 1;
+
+      const { data } = await db.from('servis_logs').select('*').eq('vehicle_id', activeVehicleId)
+        .order('tanggal', { ascending: false }).range(fromIndex, toIndex);
+
+      const tbody = document.getElementById('servisTableBody');
+      tbody.innerHTML = '';
+
+      if (!data || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada catatan servis</td></tr>`;
+      } else {
+        data.forEach(s => {
+          tbody.innerHTML += `
+            <tr class="border-b hover:bg-slate-50">
+              <td class="p-2">${formatTanggal(s.tanggal)}</td>
+              <td class="p-2 font-medium">${s.komponen}</td>
+              <td class="p-2">${s.odo ? s.odo + ' km' : '-'}</td>
+              <td class="p-2">${s.interval_km ? 'tiap ' + s.interval_km + ' km' : '-'}</td>
+              <td class="p-2">Rp ${Number(s.biaya || 0).toLocaleString('id-ID')}</td>
+              <td class="p-2 text-center">
+                <button onclick="hapusServis('${s.id}')" class="text-red-500 hover:text-red-700 font-bold">🗑️</button>
+              </td>
+            </tr>
+          `;
+        });
+      }
+
+      document.getElementById('servisPageInfo').innerText = `Hal ${servisCurrentPage} dari ${totalPages} (Total: ${servisTotalItems})`;
+      document.getElementById('btnPrevServis').disabled = servisCurrentPage <= 1;
+      document.getElementById('btnNextServis').disabled = servisCurrentPage >= totalPages;
+    }
+
+    function prevServisPage() { if (servisCurrentPage > 1) { servisCurrentPage--; loadServisData(); } }
+    function nextServisPage() { const totalPages = Math.ceil(servisTotalItems / servisPageSize); if (servisCurrentPage < totalPages) { servisCurrentPage++; loadServisData(); } }
+    function changeServisPageSize() { servisPageSize = Number(document.getElementById('servisPageSize').value); servisCurrentPage = 1; loadServisData(); }
+
+    async function simpanServisManual() {
+      const komponen = document.getElementById('servisNama').value;
+      const tanggal = document.getElementById('servisTanggal').value;
+      const odo = Number(document.getElementById('servisOdo').value) || 0;
+      const biaya = Number(document.getElementById('servisBiaya').value) || 0;
+      const interval_km = Number(document.getElementById('servisInterval').value) || 0;
+
+      if (!komponen || !tanggal || !odo) return alert("Nama part, tanggal, dan Odometer ganti wajib diisi!");
+
+      const { error } = await db.from('servis_logs').insert([{
+        vehicle_id: activeVehicleId, komponen, tanggal, odo, biaya, interval_km
+      }]);
+
+      if (error) alert(error.message);
+      else {
+        document.getElementById('servisNama').value = '';
+        document.getElementById('servisOdo').value = '';
+        document.getElementById('servisBiaya').value = '';
+        document.getElementById('servisInterval').value = '';
+        await loadServisData();
+        await updateTotals();
+        await updateSmartAssistant();
+      }
+    }
+
+    async function hapusServis(id) {
+      if (!confirm("Yakin ingin menghapus catatan servis ini?")) return;
+      const { error } = await db.from('servis_logs').delete().eq('id', id);
+      if (error) alert(error.message);
+      else {
+        await loadServisData();
+        await updateTotals();
+        await updateSmartAssistant();
+      }
+    }
+
+    async function exportBbmToCSV() {
+      const { data } = await db.from('bbm_logs').select('*').eq('vehicle_id', activeVehicleId).order('tanggal', { ascending: true });
+      if (!data || data.length === 0) return alert("Tidak ada data BBM!");
+      let csv = "Tanggal,Jenis BBM,Odometer (KM),Liter,Harga/Liter (Rp),Total (Rp),Full Tank?,KM/L\n";
+      data.forEach(r => { csv += `"${r.tanggal}","${r.jenis_bbm || '-'}","${r.odo}","${r.liter}","${r.harga_liter || 0}","${r.total_rp}","${r.is_full !== false ? 'Ya' : 'Tidak'}","${r.kml || '-'}"\n`; });
+      downloadCSV(csv, `BBM_Logs_${activeVehicleId}.csv`);
+    }
+
+    async function exportServisToCSV() {
+      const { data } = await db.from('servis_logs').select('*').eq('vehicle_id', activeVehicleId).order('tanggal', { ascending: true });
+      if (!data || data.length === 0) return alert("Tidak ada data servis!");
+      let csv = "Tanggal,Part / Servis,Odometer (KM),Interval (KM),Biaya (Rp)\n";
+      data.forEach(r => { csv += `"${r.tanggal}","${r.komponen}","${r.odo || '-'}","${r.interval_km || '-'}","${r.biaya || 0}"\n`; });
+      downloadCSV(csv, `Servis_Logs_${activeVehicleId}.csv`);
+    }
+
+    function downloadCSV(csvContent, filename) {
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.setAttribute("href", url);
+      link.setAttribute("download", filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
