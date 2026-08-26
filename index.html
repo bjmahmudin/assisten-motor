@@ -398,22 +398,61 @@
     };
 
     async function register() {
-      const email = document.getElementById('email').value;
+      const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
-      const { data, error } = await db.auth.signInWithPassword({
-  email: email,
-  password: password,
-});
-      if (error) alert("Register Gagal: " + error.message);
-      else alert("Register Berhasil! Silakan Login.");
+
+      if (!email || !password) {
+        return alert("Email dan password wajib diisi!");
+      }
+
+      try {
+        const { data, error } = await db.auth.signUp({
+          email: email,
+          password: password
+        });
+
+        if (error) {
+          alert("Register Gagal: " + error.message);
+          return;
+        }
+
+        if (data?.session) {
+          currentUser = data.user;
+          showApp();
+        } else {
+          alert("Register Berhasil! Silakan cek email jika verifikasi diperlukan, lalu Login.");
+        }
+      } catch (err) {
+        console.error("Register Error:", err);
+        alert("Register gagal: " + (err?.message || "Terjadi kesalahan."));
+      }
     }
 
     async function login() {
-      const email = document.getElementById('email').value;
+      const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
-      const { data, error } = await db.signIn({email: email,password: password,});
-      if (error) alert("Login Gagal: " + error.message);
-      else { currentUser = data.user; showApp(); }
+
+      if (!email || !password) {
+        return alert("Email dan password wajib diisi!");
+      }
+
+      try {
+        const { data, error } = await db.auth.signInWithPassword({
+          email: email,
+          password: password
+        });
+
+        if (error) {
+          alert("Login Gagal: " + error.message);
+          return;
+        }
+
+        currentUser = data.user;
+        showApp();
+      } catch (err) {
+        console.error("Login Error:", err);
+        alert("Login gagal: " + (err?.message || "Terjadi kesalahan."));
+      }
     }
 
     async function logout() { await db.auth.signOut(); location.reload(); }
