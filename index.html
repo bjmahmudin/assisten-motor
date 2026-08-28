@@ -95,7 +95,14 @@
 
       <!-- KARTU RINGKASAN TOTAL PENGELUARAN -->
       <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 rounded-xl shadow-md">
-        <h3 class="text-xs font-semibold text-blue-100 uppercase tracking-wider mb-2">Total Pengeluaran Kendaraan Ini</h3>
+        <div class="flex justify-between items-center gap-2 mb-2">
+          <h3 class="text-xs font-semibold text-blue-100 uppercase tracking-wider">Total Pengeluaran Kendaraan Ini</h3>
+          <select id="pengeluaranPeriode" onchange="updateTotals()" class="text-[10px] font-semibold text-slate-800 bg-white rounded-lg px-2 py-1 border-0">
+            <option value="bulan">Bulan ini</option>
+            <option value="tahun">Tahun ini</option>
+            <option value="semua">Semua</option>
+          </select>
+        </div>
         <div class="grid grid-cols-3 gap-2 text-center">
           <div class="bg-white/10 p-2 rounded-lg backdrop-blur-sm">
             <p class="text-[10px] text-blue-100">Total BBM</p>
@@ -642,9 +649,25 @@
     }
 
     async function updateTotals() {
-      const { data: bbmData } = await db.from('bbm_logs').select('total_rp').eq('vehicle_id', activeVehicleId);
-      const { data: servisData } = await db.from('servis_logs').select('biaya').eq('vehicle_id', activeVehicleId);
+      const periode = document.getElementById('pengeluaranPeriode')?.value || 'bulan';
+      const now = new Date();
+      const tahun = now.getFullYear();
+      const bulan = now.getMonth() + 1;
 
+      let bbmQuery = db.from('bbm_logs').select('total_rp, tanggal').eq('vehicle_id', activeVehicleId);
+      let servisQuery = db.from('servis_logs').select('biaya, tanggal').eq('vehicle_id', activeVehicleId);
+
+      if (periode === 'bulan') {
+        const awal = `${tahun}-${String(bulan).padStart(2, '0')}-01`;
+        const akhir = bulan === 12 ? `${tahun + 1}-01-01` : `${tahun}-${String(bulan + 1).padStart(2, '0')}-01`;
+        bbmQuery = bbmQuery.gte('tanggal', awal).lt('tanggal', akhir);
+        servisQuery = servisQuery.gte('tanggal', awal).lt('tanggal', akhir);
+      } else if (periode === 'tahun') {
+        bbmQuery = bbmQuery.gte('tanggal', `${tahun}-01-01`).lt('tanggal', `${tahun + 1}-01-01`);
+        servisQuery = servisQuery.gte('tanggal', `${tahun}-01-01`).lt('tanggal', `${tahun + 1}-01-01`);
+      }
+
+      const [{ data: bbmData }, { data: servisData }] = await Promise.all([bbmQuery, servisQuery]);
       const totalBBM = bbmData ? bbmData.reduce((sum, item) => sum + (Number(item.total_rp) || 0), 0) : 0;
       const totalServis = servisData ? servisData.reduce((sum, item) => sum + (Number(item.biaya) || 0), 0) : 0;
 
