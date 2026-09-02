@@ -400,6 +400,30 @@
       }
     }
 
+    function setupPeriodePengeluaran() {
+      const dariEl = document.getElementById('pengeluaranDari');
+      const sampaiEl = document.getElementById('pengeluaranSampai');
+      if (!dariEl || !sampaiEl) return;
+
+      // Default hanya untuk tampilan awal: periode bulan berjalan.
+      // User tetap bebas mengganti tanggal sesuka hati.
+      const now = new Date();
+      const tahun = now.getFullYear();
+      const bulan = now.getMonth();
+      const awalBulan = new Date(tahun, bulan, 1);
+      const akhirHariIni = new Date(tahun, bulan, now.getDate());
+
+      const toDateKeyLocal = (d) => {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+
+      if (!dariEl.value) dariEl.value = toDateKeyLocal(awalBulan);
+      if (!sampaiEl.value) sampaiEl.value = toDateKeyLocal(akhirHariIni);
+    }
+
     window.onload = async () => {
       setupPeriodePengeluaran();
       const { data } = await db.auth.getSession();
@@ -478,14 +502,19 @@
     }
 
     async function loadVehicles() {
-      const { data } = await db.from('vehicles').select('*').order('created_at', { ascending: false });
       const select = document.getElementById('vehicleSelect');
       select.innerHTML = '<option value="">-- Pilih Plat Nomor --</option>';
-      if (data) {
-        data.forEach(v => {
-          select.innerHTML += `<option value="${v.id}">${v.plat_nomor} - (${v.nama_motor || 'Motor'})</option>`;
-        });
+
+      const { data, error } = await db.from('vehicles').select('*').order('created_at', { ascending: false });
+      if (error) {
+        console.error('Gagal memuat kendaraan:', error);
+        alert('Gagal memuat data motor: ' + error.message);
+        return;
       }
+
+      (data || []).forEach(v => {
+        select.innerHTML += `<option value="${v.id}">${v.plat_nomor} - (${v.nama_motor || 'Motor'})</option>`;
+      });
     }
 
     async function tambahMotor() {
