@@ -99,9 +99,9 @@
           <h3 class="text-xs font-semibold text-blue-100 uppercase tracking-wider">Total Pengeluaran Kendaraan Ini</h3>
           <div class="flex items-center gap-1.5 bg-white rounded-lg px-1.5 py-1 text-slate-800 relative z-20">
             <span class="text-[9px] font-semibold text-slate-500 whitespace-nowrap">Dari</span>
-            <input type="date" id="pengeluaranDari" onchange="updateTotals()" class="text-[10px] font-semibold border-0 outline-none bg-white p-0 w-[105px] cursor-pointer">
+            <input type="text" id="pengeluaranDari" class="text-[10px] font-semibold border-0 outline-none bg-white p-0 w-[105px] cursor-pointer text-center" placeholder="dd/mm/yy" readonly>
             <span class="text-[9px] font-semibold text-slate-500">s/d</span>
-            <input type="date" id="pengeluaranSampai" onchange="updateTotals()" class="text-[10px] font-semibold border-0 outline-none bg-white p-0 w-[105px] cursor-pointer">
+            <input type="text" id="pengeluaranSampai" class="text-[10px] font-semibold border-0 outline-none bg-white p-0 w-[105px] cursor-pointer text-center" placeholder="dd/mm/yy" readonly>
             <button type="button" onclick="setPengeluaranSemua()" title="Semua waktu" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200">Semua</button>
           </div>
         </div>
@@ -356,6 +356,23 @@
     const fpBbm = flatpickr("#bbmTanggal", fpConfig);
     const fpServis = flatpickr("#servisTanggal", fpConfig);
     const fpEditBbm = flatpickr("#editBbmTanggal", fpConfig);
+
+    // Filter periode pengeluaran: tampilan DD/MM/YY, nilai internal tetap YYYY-MM-DD.
+    const fpPeriodeDari = flatpickr("#pengeluaranDari", {
+      dateFormat: "Y-m-d",
+      altInput: true,
+      altFormat: "d/m/y",
+      locale: "id",
+      onChange: () => updateTotals()
+    });
+
+    const fpPeriodeSampai = flatpickr("#pengeluaranSampai", {
+      dateFormat: "Y-m-d",
+      altInput: true,
+      altFormat: "d/m/y",
+      locale: "id",
+      onChange: () => updateTotals()
+    });
 
     setDefaultPeriodePengeluaran();
 
@@ -706,15 +723,15 @@
       }
       const akhir = new Date(awal.getFullYear(), awal.getMonth() + 1, 25);
 
-      if (!dari.value) dari.value = toDateKey(awal);
-      if (!sampai.value) sampai.value = toDateKey(akhir);
+      if (!dari.value) fpPeriodeDari.setDate(awal, false);
+      if (!sampai.value) fpPeriodeSampai.setDate(akhir, false);
     }
 
     function setPengeluaranSemua() {
       const dari = document.getElementById('pengeluaranDari');
       const sampai = document.getElementById('pengeluaranSampai');
-      if (dari) dari.value = '';
-      if (sampai) sampai.value = '';
+      if (dari) fpPeriodeDari.clear();
+      if (sampai) fpPeriodeSampai.clear();
       updateTotals();
     }
 
